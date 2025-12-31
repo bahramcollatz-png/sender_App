@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'services/voice_service.dart';
+import 'services/audio_player_service.dart';
 
 void main() {
   runApp(MaterialApp(
@@ -7,7 +9,54 @@ void main() {
   ));
 }
 
-class MyHomePage extends StatelessWidget {
+class MyHomePage extends StatefulWidget {
+  @override
+  _MyHomePageState createState() => _MyHomePageState();
+}
+
+class _MyHomePageState extends State<MyHomePage> {
+  final VoiceService _voiceService = VoiceService();
+  final AudioPlayerService _audioPlayer = AudioPlayerService();
+  bool _isConnected = false;
+  String _connectionStatus = 'Disconnected';
+  String _receivingStatus = 'Not receiving';
+
+  @override
+  void initState() {
+    super.initState();
+    _initServices();
+  }
+
+  Future<void> _initServices() async {
+    await _audioPlayer.init();
+
+    _voiceService.onVoiceDataReceived = (audioData) {
+      _audioPlayer.playAudio(audioData);
+      setState(() {
+        _receivingStatus = 'Receiving...';
+      });
+    };
+
+    _voiceService.onConnectionStatusChanged = (isConnected) {
+      setState(() {
+        _isConnected = isConnected;
+        _connectionStatus = isConnected ? 'Connected' : 'Disconnected';
+      });
+    };
+
+    _voiceService.onError = (error) {
+      setState(() {
+        _connectionStatus = 'Error: $error';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+    };
+
+    // Attempt to connect when app starts
+    await _voiceService.connect();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -16,6 +65,15 @@ class MyHomePage extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            Text(
+              'Vibration Sender',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: 30),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -30,9 +88,12 @@ class MyHomePage extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
                   ),
-                  onPressed: () {},
+                  onPressed: () {
+                    _sendVibrationCommand('1');
+                  },
                 ),
                 SizedBox(width: 15), // Spacing between buttons
                 TextButton(
@@ -46,9 +107,12 @@ class MyHomePage extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
                   ),
-                  onPressed: () {},
+                  onPressed: () {
+                    _sendVibrationCommand('2');
+                  },
                 ),
               ],
             ),
@@ -67,9 +131,12 @@ class MyHomePage extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
                   ),
-                  onPressed: () {},
+                  onPressed: () {
+                    _sendVibrationCommand('3');
+                  },
                 ),
                 SizedBox(width: 15), // Spacing between buttons
                 TextButton(
@@ -83,11 +150,32 @@ class MyHomePage extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
                   ),
-                  onPressed: () {},
+                  onPressed: () {
+                    _sendVibrationCommand('4');
+                  },
                 ),
               ],
+            ),
+            SizedBox(height: 30),
+            Text(
+              'Status: \$_connectionStatus',
+              style: TextStyle(
+                color: _isConnected ? Colors.green : Colors.red,
+                fontSize: 16,
+              ),
+            ),
+            SizedBox(height: 5),
+            Text(
+              _receivingStatus,
+              style: TextStyle(
+                color: _receivingStatus.contains('Receiving')
+                    ? Colors.blue
+                    : Colors.grey,
+                fontSize: 14,
+              ),
             ),
             SizedBox(
               width: double.infinity,
@@ -96,5 +184,17 @@ class MyHomePage extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  void _sendVibrationCommand(String buttonNumber) {
+    if (_isConnected) {
+      String command = 'VIBRATE:\$buttonNumber';
+      _voiceService.sendCommand(command);
+      print('Sent vibration command: \$command');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Not connected to receiver app')),
+      );
+    }
   }
 }
